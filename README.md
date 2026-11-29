@@ -1,50 +1,64 @@
-![Crosslink 紅熊貓首席幕僚接收小鳥送嚟嘅交接單](crosslink.png)
+![Crosslink's red panda chief of staff filing a handoff](crosslink.png)
 
 # Crosslink · Muse Staff
 
-開新對話，直接問「上次決定咗咩？而家等邊個批？」Crosslink 係畀本機 agent 用嘅首席幕僚 skill。佢用 SQLite 保存決定、承諾、死線同交接單，下一個有權讀取同一資料庫嘅 session 可以接手。
+Pick up a project in a fresh chat. Crosslink keeps decisions, deadlines and handoff notes in a local SQLite database. A second session with access to that database can see what was agreed, what needs approval and what to do next.
 
-## 試一次跨對話交接
+## Install
 
-以下係虛構嘅展覽籌備例子。開兩個可以存取同一本機私有資料庫嘅對話，分別試以下指令。
+1. On the **main** branch, select **Code → Download ZIP**. The v1.0.0 archive contains the earlier instructions-only edition.
+2. Extract the archive. Copy the entire `muse-staff` folder, including `SKILL.md`, `staff.py` and `migrate.py`, into your agent’s skills directory.
+3. Open the skill in an agent that can run local Python 3 with SQLite FTS5. Choose a private location for the database. From the installed skill folder, run the command below once, replacing the example path with your own.
 
-| 時間 | 你同 Muse 講 | 你應該見到 |
+```sh
+python3 staff.py --db "/path/to/private/exhibition.db" init
+```
+
+![GitHub Code menu showing Download ZIP on the main branch](install-menu.png)
+
+## Try a handoff between two chats
+
+Use the same database path in both chats. The exhibition below is a fictional project.
+
+| Where | Ask Muse | What to check |
 | --- | --- | --- |
-| 第一次使用 | 「啟用 Muse Staff。請喺我指定嘅私人資料夾建立資料庫，並登記『策展』同『製作』兩個工作 session。」 | 空白資料庫，以及兩個由你確認嘅 session 名稱 |
-| 策展 session | 「記低展覽用 A5 場刊。校稿仲等緊批。交接畀『製作』，下一步係核對印刷尺寸。」 | 決定、待批事項各自有記錄，另有一張交接單 |
-| 製作 session | 「用同一個資料庫，讀畀『製作』嘅交接單。列出我可以跟進嘅事項。」 | A5 規格、核對尺寸嘅下一步，以及可見嘅待批記錄 |
-| 校稿批出後 | 「將校稿記錄改為已完成，再出今日簡報。」 | 待批清單更新，原本嘅交接單仍然保留 |
+| Design chat | “Register Design and Print as session labels. Record that the approved booklet size is A5. The proof is awaiting approval.” | The size decision and the pending approval have separate record IDs. |
+| Design chat | “Send Print a handoff. The size is approved. Next, check the bleed. We’re waiting for proof approval.” | The handoff names Print as its recipient. |
+| Fresh Print chat | “Open the exhibition database. Read handoffs addressed to Print. What do I do next?” | The answer identifies the bleed check and the outstanding approval. |
+| After approval | “Mark the proof approval record done and generate today’s brief.” | The approval drops out of the pending list. The original handoff remains available. |
 
-## 安裝同第一次啟用
+To inspect the result yourself, use the exact recipient label registered by your agent.
 
-![喺 GitHub main 分支打開 Code 選單，再揀 Download ZIP](install-menu.png)
+```sh
+python3 staff.py --db "/path/to/private/exhibition.db" handoff-list --recipient Print
+python3 staff.py --db "/path/to/private/exhibition.db" brief
+```
 
-1. 下載包含 `staff.py` 嘅 **main** 原始碼，將整個 `muse-staff` 資料夾複製到 agent 識別嘅 skills 目錄。舊版 v1.0.0 只附指引。
-2. 開一個可以執行本機 Python 3、讀寫私人資料夾嘅 agent session。請佢使用 Muse Staff，提供資料庫嘅完整路徑，並確認資料應該畀邊個讀。
-3. Agent 執行隨附嘅初始化工具之後，先會有持久記憶。開另一個 session 時，指定同一路徑；如果兩個環境各自有獨立磁碟，就要先安排授權共享儲存。
-4. 想自己操作，可以喺已複製嘅 skill 資料夾執行 `python3 staff.py --help`。資料庫放喺私人資料目錄。安裝包同 GitHub repository 都只應存放程式同教學。
+## How the layers work
 
-## 首席幕僚點樣整理記憶
+![Five connected blocks from L0 Evidence through L1 Facts, L2 Decisions and commitments, L3 Goals, and L4 Daily brief](architecture.png)
 
-![五層管理架構，由證據、事實、決定與承諾、目標，到每日簡報](architecture.png)
+| Layer | In the booklet example |
+| --- | --- |
+| L0 · Evidence | A reference points to the approved design file. |
+| L1 · Facts | The finished booklet measures A5. |
+| L2 · Decisions and commitments | Design approved the format. Print agreed to check the bleed. |
+| L3 · Goals | The exhibition booklet goal groups related records. |
+| L4 · Daily brief | A query lists overdue work, deadlines in the next seven days, pending approvals and open commitments. |
 
-以場刊為例，L0 指向已批准嘅設計稿；L1 記低「成品尺寸係 A5」；L2 記低「製作組答應交印前核對出血位」；L3 用「展覽場刊」將相關記錄歸組；L4 按目前狀態整理逾期、即將到期、等批同未完成承諾。狀態改一次，下一份簡報就按新狀態計算。
+These are five views of the work. A fact can stay a fact, and a single decision can contribute to several briefings as the project changes.
 
-## 點樣改善 Muse 原有嘅跨 session 記憶
+## Keeping memory useful across sessions
 
-- **由重讀對話變成接手工作。** 完結前寫低已做、下一步、等邊個。新 session 先讀交接，再核對即時記錄，避免跟住舊訊息追已完成嘅事。
-- **用一份記錄管理狀態。** 同一承諾沿用同一 ID 更新。MEMORY.md 可以放資料庫位置同使用約定；完整待辦清單由資料庫產生。
-- **保留證據位置。** 記錄一條足以獨立理解嘅事實，同埋最少量嘅來源引用。私人原文、登入資料同帶簽名嘅網址留喺原處。
-- **清楚定義分享邊界。** 分開唔同讀者嘅資料庫。可直接開 SQLite 檔嘅人可以讀取整個檔案；session 篩選只協助 agent 選取相關資料。
+- **Resume from a handoff.** Record completed work, the next action and anything blocking it. On resume, check current records before acting on an older note.
+- **Update by record ID.** Keep one current status for each commitment. A workspace memory file can point to the ledger while the ledger generates the live task list.
+- **Keep the evidence small.** Save a short, self-contained statement and an authorized source reference. Leave credentials, signed URLs and full transcripts out of the database.
+- **Choose who can read the file.** Use separate databases for separate audiences. Anyone with filesystem access to a database can read its contents.
 
-### 兩個 chat 會即時對話嗎？
+## Operating notes
 
-兩個 session 透過持久記錄作非同步交接。接收方要啟動、打開同一資料庫並讀取交接。即時推送、自動喚醒另一個 chat、跨裝置同步，都需要宿主另外提供。
+**When will another chat receive a handoff?** When it next opens the same database and reads its handoffs. The host must provide any live notifications, chat wakeups or cross-device storage.
 
-### 可以搬舊記憶嗎？
+**Can I bring existing memories?** Review the source records and their audience first. Use `python3 migrate.py --help` for the one-time JSONL migration, test with synthetic records, and verify counts and sample searches before adopting the imported ledger.
 
-先核對資料來源、讀者同狀態，再用合成資料試匯入。舊版工具、私有 seed、歷史 chat ID 同原本製作指引都唔需要分發。第三方記憶庫可以保留，直至你確認新工作流程適合接手。
-
-### 資料存喺邊？
-
-SQLite 檔案喺你指定嘅本機路徑。備份前先關閉寫入連線，或者用 SQLite backup API 建立一致副本。使用雲端 agent 時，送入模型嘅文字仍受該宿主設定影響。
+**How do I back up the ledger?** Use the SQLite backup API, or close all database connections before taking a consistent file copy. If you use a hosted agent, text supplied to its model is subject to the host’s settings.
