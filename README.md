@@ -6,6 +6,16 @@ Pick up a project in a fresh chat. Crosslink keeps decisions, deadlines and hand
 
 ## Install
 
+Install [Muse Staff from skills.sh](https://skills.sh/corpenpremier/crosslink/muse-staff) from your project directory:
+
+```sh
+npx skills add corpenpremier/crosslink --skill muse-staff
+```
+
+After installation, follow step 3 below to initialize your private database.
+
+### Manual installation
+
 1. On the **main** branch, select **Code → Download ZIP**. The v1.0.0 archive contains the earlier instructions-only edition.
 2. Extract the archive. Copy the entire `muse-staff` folder, including `SKILL.md`, `staff.py` and `migrate.py`, into your agent’s skills directory.
 3. Open the skill in an agent that can run local Python 3 with SQLite FTS5. Choose a private location for the database. From the installed skill folder, run the command below once, replacing the example path with your own.
